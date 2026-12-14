@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Phone Saathi AI</string>
+    <string name="accessibility_service_description">Allows Phone Saathi AI to read active screen elements and dispatch touch gestures (click, swipe, scroll, type) step-by-step on your command.</string>
+    <string name="notification_channel_name">Phone Saathi AI Background Service</string>
+</resources>

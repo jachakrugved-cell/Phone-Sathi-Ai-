@@ -1,0 +1,6 @@
+{
+  "name": "Phone Saathi AI",
+  "description": "Android foreground service, golden ring overlay, AccessibilityService gesture automation, and Termux local LLM companion studio.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

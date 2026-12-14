@@ -1,0 +1,93 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release-apk:
+    name: Build Phone Saathi AI APK & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install web dependencies & build bundled assets
+        env:
+          VITE_GITHUB_RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/latest/download/Phone-Saathi-AI.apk
+        run: |
+          npm install
+          npm run build
+          rm -rf android/app/src/main/assets
+          mkdir -p android/app/src/main/assets
+          cp -r dist/* android/app/src/main/assets/
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Prepare Release Keystore
+        id: keystore
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/release.jks
+            echo "KEYSTORE_FILE=$GITHUB_WORKSPACE/android/release.jks" >> $GITHUB_ENV
+            echo "KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }}" >> $GITHUB_ENV
+            echo "KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> $GITHUB_ENV
+            echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> $GITHUB_ENV
+          else
+            keytool -genkeypair -v \
+              -keystore android/release.jks \
+              -storepass phonesaathi123 \
+              -alias phonesaathi \
+              -keypass phonesaathi123 \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Phone Saathi AI, OU=Mobile, O=PhoneSaathi, L=Mumbai, ST=MH, C=IN"
+            echo "KEYSTORE_FILE=$GITHUB_WORKSPACE/android/release.jks" >> $GITHUB_ENV
+            echo "KEYSTORE_PASSWORD=phonesaathi123" >> $GITHUB_ENV
+            echo "KEY_ALIAS=phonesaathi" >> $GITHUB_ENV
+            echo "KEY_PASSWORD=phonesaathi123" >> $GITHUB_ENV
+          fi
+
+      - name: Build Signed Release APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon
+
+      - name: Prepare Release Asset
+        run: |
+          mkdir -p release-assets
+          cp android/app/build/outputs/apk/release/app-release.apk release-assets/Phone-Saathi-AI.apk
+
+      - name: Publish GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          name: Phone Saathi AI v1.0.${{ github.run_number }}
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            release-assets/Phone-Saathi-AI.apk
